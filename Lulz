@@ -64,6 +64,36 @@ local enabled = true
 local conns = {}
 local gui, unloaded = nil, false
 
+local function isGuest666Name(val)
+	if type(val) ~= "string" then return false end
+	local s = string.lower(val)
+	return string.find(s, "guest666", 1, true) ~= nil
+		or string.find(s, "guest 666", 1, true) ~= nil
+		or string.find(s, "sixer", 1, true) ~= nil
+		or string.find(s, "g666", 1, true) ~= nil
+end
+
+local function isGuest666Killer(char)
+	if not char or not char.Parent then return false end
+
+	local pf = Workspace:FindFirstChild("Players")
+	local killersFolder = pf and pf:FindFirstChild("Killers")
+	if not killersFolder or char.Parent ~= killersFolder then
+		return false
+	end
+
+	if isGuest666Name(char.Name) then return true end
+	if char:GetAttribute("PursuitState") ~= nil then return true end
+
+	for _, attrName in ipairs({ "Character", "Killer", "BaseCharacter", "Actor", "OriginalName" }) do
+		if isGuest666Name(char:GetAttribute(attrName)) then
+			return true
+		end
+	end
+
+	return false
+end
+
 local function updateWallFilter()
 	local ref = Workspace:FindFirstChild("Players") or LocalPlayer.Character
 	if ref and ref ~= lastFilterRef then
@@ -353,6 +383,7 @@ do
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 50
+	gui.Enabled = false
 	gui.Parent = parent
 
 	local btn = Instance.new("TextButton")
@@ -423,19 +454,21 @@ do
 end
 
 conns[#conns + 1] = RunService.Heartbeat:Connect(function()
-	if not enabled then return end
 	local char = LocalPlayer.Character
-	if char then eachSurvivor(char, sampleTarget) end
+	local active = isGuest666Killer(char)
+	if gui then gui.Enabled = active end
+	if not active or not enabled then return end
+	eachSurvivor(char, sampleTarget)
 end)
 
 pcall(function() RunService:UnbindFromRenderStep(PRE_STEP) end)
 RunService:BindToRenderStep(PRE_STEP, Enum.RenderPriority.Character.Value, function()
 	savedCamCF = nil
-	if unloaded or not enabled then
+	local char = LocalPlayer.Character
+	if unloaded or not enabled or not isGuest666Killer(char) then
 		wasCharging, lockedRoot, lockedHum = false, nil, nil
 		return
 	end
-	local char = LocalPlayer.Character
 	local myRoot = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
 	if not (myRoot and char:GetAttribute("PursuitState") == "Charging") then
 		wasCharging, lockedRoot, lockedHum = false, nil, nil
